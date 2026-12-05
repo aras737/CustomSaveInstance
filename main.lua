@@ -12,8 +12,10 @@ if not LocalPlayer then
 end
 
 local REPO = "https://raw.githubusercontent.com/aras737/CustomSaveInstance/main/"
-local USSI_PRIMARY = "https://raw.githubusercontent.com/luau/UniversalSynSaveInstance/main/"
+local USSI_PRIMARY = "https://raw.githubusercontent.com/astralsc/UniversalSynSaveInstance/main/"
 local USSI_BACKUP = "https://raw.githubusercontent.com/rbxlx/UniversalSynSaveInstance/main/"
+local USSI_BACKUP2 = "https://codeberg.org/phoriah/UniversalSynSaveInstance/raw/branch/main/"
+local OUTPUT_NAME = "Aras_Colossus_Map"
 
 local function protectGui(gui)
 	if gethui then
@@ -136,7 +138,7 @@ LogStatus.Parent = MainFrame
 local Hint = Instance.new("TextLabel", MainFrame)
 Hint.Position = UDim2.new(0, 15, 1, -58)
 Hint.Size = UDim2.new(1, -30, 0, 20)
-Hint.Text = "Çıktı: workspace/Aras_Colossus_Map.rbxl (USSI)"
+Hint.Text = "Çıktı: Masaüstü (Win/Mac) + workspace: Aras_Colossus_Map.rbxlx"
 Hint.TextColor3 = Color3.fromRGB(170, 170, 170)
 Hint.BackgroundTransparency = 1
 Hint.Font = Enum.Font.Code
@@ -184,31 +186,34 @@ end
 
 local function loadUSSI()
 	local Params = {
-		RepoURL = USSI_PRIMARY,
-		BackupURL = USSI_BACKUP,
 		USSI = "saveinstance",
 		Extension = ".luau",
 		USSI_FOLDER = "ussi_cache/",
 	}
+	local Bases = { USSI_PRIMARY, USSI_BACKUP, USSI_BACKUP2 }
 	local Cache = Params.USSI_FOLDER .. Params.USSI .. Params.Extension
 
 	local function fetch(base)
-		local ok, src = httpGet(base .. Params.USSI .. Params.Extension)
-		if ok and type(src) == "string" and #src > 0 then
-			local fn, err = loadstring(src, Params.USSI)
-			if fn then
-				return fn, src
+		for _, ext in ipairs({ ".luau", ".lua" }) do
+			local ok, src = httpGet(base .. Params.USSI .. ext)
+			if ok and type(src) == "string" and #src > 0 then
+				local fn, err = loadstring(src, Params.USSI)
+				if fn then
+					return fn, src
+				end
+				return nil, err
 			end
-			return nil, err
 		end
-		return nil, src
+		return nil, "bulunamadı"
 	end
 
-	local fn, src = fetch(Params.RepoURL)
-	local used = Params.RepoURL
-	if not fn and Params.BackupURL then
-		fn, src = fetch(Params.BackupURL)
-		used = Params.BackupURL
+	local fn, src, used = nil, nil, nil
+	for _, base in ipairs(Bases) do
+		fn, src = fetch(base)
+		if fn then
+			used = base
+			break
+		end
 	end
 
 	if fn and type(src) == "string" then
@@ -229,6 +234,76 @@ local function loadUSSI()
 	end
 
 	return nil, tostring(src)
+end
+
+local function getUsername()
+	for _, key in ipairs({ "USERNAME", "USER", "LOGNAME" }) do
+		local okEnv, value = pcall(function()
+			return os.getenv(key)
+		end)
+		if okEnv and type(value) == "string" and #value > 0 then
+			return value
+		end
+	end
+	return nil
+end
+
+local function desktopCandidates()
+	local list = {}
+	local user = getUsername()
+	if user then
+		table.insert(list, "C:/Users/" .. user .. "/Desktop/")
+		table.insert(list, "C:/Users/" .. user .. "/OneDrive/Desktop/")
+		table.insert(list, "C:/Users/" .. user .. "/OneDrive/Masaüstü/")
+		table.insert(list, "/Users/" .. user .. "/Desktop/")
+	end
+	table.insert(list, "~/Desktop/")
+	table.insert(list, "%USERPROFILE%/Desktop/")
+	return list
+end
+
+local function copyFileToDesktop(sourcePath)
+	local okRead, content = pcall(readfile, sourcePath)
+	if not okRead or type(content) ~= "string" then
+		return false, nil, tostring(content)
+	end
+	local name = sourcePath:match("([^/\\]+)$") or sourcePath
+	local copied = {}
+	local lastErr
+	for _, dir in ipairs(desktopCandidates()) do
+		local okWrite, err = pcall(writefile, dir .. name, content)
+		if okWrite then
+			table.insert(copied, dir .. name)
+		else
+			lastErr = err
+		end
+	end
+	if #copied > 0 then
+		return true, copied, nil
+	end
+	return false, nil, tostring(lastErr or "masaüstü yolu yazılamadı")
+end
+
+local function copyOutputToDesktop()
+	local targets = { OUTPUT_NAME .. ".rbxlx", OUTPUT_NAME .. ".rbxl" }
+	local anyCopied = {}
+	local lastErr
+	for _, path in ipairs(targets) do
+		if pcall(readfile, path) then
+			local ok, copied, err = copyFileToDesktop(path)
+			if ok and copied then
+				for _, p in ipairs(copied) do
+					table.insert(anyCopied, p)
+				end
+			else
+				lastErr = err
+			end
+		end
+	end
+	if #anyCopied > 0 then
+		return true, anyCopied
+	end
+	return false, tostring(lastErr or "kaynak dosya bulunamadı")
 end
 
 local function doBypasses(statusCb)
@@ -314,7 +389,7 @@ local function runSave()
 
 	local options = {
 		Mode = "optimized",
-		FilePath = "Aras_Colossus_Map",
+		FilePath = OUTPUT_NAME .. ".rbxlx",
 		NilInstances = true,
 		SaveTerrain = true,
 		Decompile = true,
@@ -344,8 +419,22 @@ local function runSave()
 	setStatus("Kopyalama başladı - ekranı kapatma!", Color3.fromRGB(255, 165, 0))
 	local okSave, err = pcall(saveinstance, options)
 	if okSave then
-		setStatus("✅ TAMAMLANDI! workspace/Aras_Colossus_Map", Color3.fromRGB(0, 255, 0))
-		logLine("Kayıt tamamlandı. Dosyayı executor workspace klasöründe ara.", Color3.fromRGB(120, 255, 120))
+		setStatus("✅ Kayıt tamam! Masaüstüne kopyalanıyor...", Color3.fromRGB(255, 220, 120))
+		logLine("Kayıt tamamlandı: workspace/" .. OUTPUT_NAME .. ".rbxlx", Color3.fromRGB(120, 255, 120))
+
+		task.wait(0.5)
+		local okCopy, copied = copyOutputToDesktop()
+		if okCopy then
+			setStatus("✅ TAMAMLANDI! Masaüstüne kaydedildi", Color3.fromRGB(0, 255, 0))
+			for _, p in ipairs(copied) do
+				logLine("Masaüstü: " .. p, Color3.fromRGB(120, 255, 120))
+			end
+			Hint.Text = "Çıktı: Masaüstü + workspace: " .. OUTPUT_NAME .. ".rbxlx"
+		else
+			setStatus("⚠️ Kayıt tamam, masaüstü kopyalanamadı (workspace'te)", Color3.fromRGB(255, 200, 80))
+			logLine("Masaüstü kopyalama başarısız: " .. tostring(copied), Color3.fromRGB(255, 200, 120))
+			logLine("Dosya executor workspace klasöründe: " .. OUTPUT_NAME .. ".rbxlx", Color3.fromRGB(255, 200, 120))
+		end
 	else
 		setStatus("❌ HATA: " .. tostring(err), Color3.fromRGB(255, 80, 80))
 		logLine("Save hatası: " .. tostring(err), Color3.fromRGB(255, 120, 120))

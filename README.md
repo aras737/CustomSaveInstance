@@ -7,6 +7,8 @@ Haritayı (mümkün olduğunca) client tarafında tarar, streaming/bypass adıml
 
 ## Ne Düzeltildi?
 
+- **Ölü USSI kaynağı düzeltildi:** `luau/UniversalSynSaveInstance` deposu silindi (404). Artık sırayla `astralsc/UniversalSynSaveInstance` (tam kaynak), `rbxlx/UniversalSynSaveInstance` ve Codeberg yansısı denenir.
+- **Masaüstüne kayıt:** Kayıt bitince dosya otomatik olarak Windows (`C:/Users/<kullanıcı>/Desktop`, OneDrive Desktop) ve macOS (`/Users/<kullanıcı>/Desktop`, `~/Desktop`) masaüstüne kopyalanmaya çalışılır. Kopyalanamazsa dosya executor'un `workspace` klasöründe kalır.
 - Bozuk/ölü `SynSaveInstance` URL'si değiştirildi; USSI için çalışan yedekli loader eklendi.
 - `ReplicationFocus` taraması düzeltildi (önceki sürüm her partta focus değiştirip reset etmiyordu).
 - Streaming bypass daha güvenli/temiz hale getirildi.
@@ -45,14 +47,17 @@ Aşağıdaki adımlar genel akıştır; kullandığın executor'e göre menü is
    - `Execute` / `Run` butonuna bas.
    - Bu repodaki ana script için:
 
+> **Dikkat:** Tırnaklar düz (`"`) olmalı. Tarayıcıdan/telefondan kopyalarken tırnaklar eğri (`“ ”`) olursa script `Failed to load` veya sözdizimi hatası verir. Aşağıdaki satırı birebir kopyala:
+
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/aras737/CustomSaveInstance/main/main.lua"))()
 ```
 
 5. **Çıktıyı kontrol et**
    - Script çalışınca ekranda durum UI'ı açılır.
-   - USSI kaydı tamamlanınca dosya genelde executor'un `workspace` klasörüne kaydedilir.
-   - Örnek çıktı adı: `Aras_Colossus_Map.rbxl` (veya USSI'nin seçtiği uzantı).
+   - USSI kaydı tamamlanınca dosya önce executor'un `workspace` klasörüne yazılır, sonra otomatik olarak masaüstüne kopyalanmaya çalışılır.
+   - Örnek çıktı adı: `Aras_Colossus_Map.rbxlx`.
+   - Executor masaüstüne yazmaya izin vermiyorsa dosya `workspace` klasöründe kalır; UI'da hangi yola yazıldığı loglanır.
 
 ## Script Çalışmıyorsa
 
